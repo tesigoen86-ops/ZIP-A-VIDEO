@@ -1,0 +1,35 @@
+name: Build Zip a Video
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+      - name: Comprobar y descomprimir ZIP
+        run: |
+          set -e
+          ZIP=$(ls zip-a-video*.zip 2>/dev/null | head -n 1 || true)
+          if [ -z "$ZIP" ]; then echo "No hay zip-a-video*.zip: nada que compilar"; exit 1; fi
+          echo "Usando: $ZIP"
+          rm -rf _zv && mkdir _zv
+          unzip -q -o "$ZIP" -d _zv
+          ANDROID=$(find _zv -maxdepth 3 -type d -name android | head -n 1)
+          if [ -z "$ANDROID" ]; then echo "ERROR: el zip no tiene carpeta android"; exit 1; fi
+          rm -rf zv-android
+          cp -r "$ANDROID" zv-android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Compilar APK
+        run: gradle -p zv-android assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zip-a-video-apk
+          path: zv-android/app/build/outputs/apk/debug/app-debug.apk
